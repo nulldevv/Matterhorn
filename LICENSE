@@ -1,0 +1,153 @@
+MATTERHORN PROPRIETARY SOURCE LICENSE
+Version 1.0
+
+Copyright (c) 2026 nulldevv
+
+1. Definitions
+
+“Software” means the Matterhorn engine, including its source code, object code,
+documentation, assets, scripts, binaries, configuration files, and other
+materials contained in or distributed with this repository.
+
+“Copyright Holder” means nulldevv.
+
+“IlyaGIF” means the GitHub user account with the username IlyaGIF, acting
+personally.
+
+2. Permitted Standalone Personal Use
+
+Subject to this license, you may download, install, run, and use the unmodified
+Software solely for your own private, personal, and non-commercial purposes.
+
+This permission applies only to standalone use of the Software. It does not
+permit the Software to be incorporated into, embedded in, linked to, bundled
+with, or distributed as part of any other project, product, engine, tool,
+application, game, service, or system.
+
+3. Prohibited Activities
+
+Without prior written permission from nulldevv, you may not:
+
+a) incorporate, embed, link, bundle, or integrate the Software into any other
+   project, product, engine, tool, application, game, service, or system;
+
+b) use the Software as a dependency, library, plugin, module, component,
+   backend, frontend, runtime, or other integrated part of another project;
+
+c) distribute, publish, sell, sublicense, rent, lease, transfer, or provide
+   access to the Software;
+
+d) create, publish, or distribute any fork, mirror, clone, port, modified
+   version, or derivative work;
+
+e) modify, adapt, translate, reverse engineer, decompile, disassemble, or
+   otherwise alter the Software;
+
+f) publish the Software or any part of it in another repository, package,
+   product, or service;
+
+g) use the Software in a commercial, educational, research, testing, or
+   organizational project;
+
+h) remove, obscure, or alter copyright notices or license terms; or
+
+i) use the Software to create a competing engine or substantially similar
+   replacement.
+
+The Software may be used only as a standalone program for permitted personal
+use.
+
+4. Complete Prohibition for IlyaGIF
+
+IlyaGIF is expressly prohibited from accessing, downloading, installing,
+running, using, copying, reproducing, modifying, adapting, reverse engineering,
+forking, mirroring, redistributing, publishing, selling, sublicensing, or
+creating any derivative work based on the Software.
+
+IlyaGIF may not use the Software for personal, private, non-commercial, or any
+other purpose.
+
+No permission, license, authorization, or implied right is granted to IlyaGIF
+under this license.
+
+Any use of the Software by IlyaGIF constitutes unauthorized use and a material
+breach of this license.
+
+5. Written Permission
+
+nulldevv may grant additional rights only through separate written permission
+that specifically identifies the permitted activity, recipient, Software
+version, and duration.
+
+Public availability of the repository, access to the source code, or the
+technical ability to create a GitHub fork does not constitute written
+permission.
+
+6. Breach and Liquidated Damages
+
+For each separate and proven breach of this license, the breaching party shall
+pay nulldevv liquidated damages of USD 500.
+
+The parties agree that USD 500 per breach is a reasonable pre-estimate of the
+harm that may result from unauthorized use, copying, modification,
+distribution, integration, or other violation of this license.
+
+If a court determines that the liquidated-damages provision is unavailable or
+unenforceable, nulldevv may seek actual damages, injunctive relief, recovery of
+profits, legal costs where permitted by law, and any other available remedy.
+
+7. Termination
+
+Any permission granted under this license terminates automatically upon breach.
+
+After termination, the recipient must immediately stop using the Software and
+delete all copies and derivative materials under their control, except where
+retention is required by law.
+
+8. Ownership
+
+The Software and all associated intellectual-property rights remain the
+exclusive property of nulldevv.
+
+This license does not transfer ownership or any intellectual-property rights.
+
+9. Third-Party Materials
+
+Third-party software, libraries, assets, or other materials included with or
+used by the Software remain subject to their respective licenses.
+
+This license grants no rights to third-party materials beyond the rights
+provided by their applicable licenses.
+
+10. Disclaimer of Warranty
+
+THE SOFTWARE IS PROVIDED “AS IS” AND “AS AVAILABLE”, WITHOUT WARRANTY OF ANY
+KIND, EXPRESS OR IMPLIED, INCLUDING WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE, TITLE, NON-INFRINGEMENT, ACCURACY, OR RELIABILITY.
+
+11. Limitation of Liability
+
+TO THE MAXIMUM EXTENT PERMITTED BY LAW, NULLDEVV SHALL NOT BE LIABLE FOR ANY
+INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, EXEMPLARY, OR PUNITIVE DAMAGES
+ARISING FROM OR RELATED TO THE SOFTWARE.
+
+12. Governing Law
+
+This license is governed by the laws of the jurisdiction in which nulldevv
+resides, without regard to conflict-of-law principles.
+
+Any dispute shall be brought before a court with jurisdiction over nulldevv,
+unless applicable law requires otherwise.
+
+13. Entire Agreement
+
+This license constitutes the entire agreement concerning the Software.
+
+Any amendment, waiver, or additional permission must be in writing and issued
+by nulldevv.
+
+14. Contact
+
+Permission requests must be sent through:
+
+https://github.com/nulldevv
