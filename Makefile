@@ -5,6 +5,7 @@ SHELL := /bin/sh
 BUILD_DIR ?= build
 ARCH ?= armv7
 DEPLOYMENT ?= 4.3
+PLATFORM ?= apple
 
 ifeq ($(strip $(SDK)),)
 $(error SDK must point to the iPhoneOS SDK)
@@ -36,7 +37,14 @@ CXX_FLAGS := -std=c++20 -fno-exceptions -fno-rtti -nostdinc++ -Wno-unused-parame
 include tools/builtins.mk
 
 SOURCE_LISTS := $(sort $(wildcard third_party/*.sources))
-SOURCES := $(sort $(wildcard engine/*/*.cpp app/*.cpp app/*.mm) $(shell cat $(SOURCE_LISTS)))
+ENGINE_SOURCES := $(wildcard engine/*/*.cpp)
+APP_SOURCES := app/engine_host.cpp
+ifeq ($(PLATFORM),apple)
+APP_SOURCES += app/MHBrowserController.mm app/MHLayerTree.mm app/MHPageView.mm app/media_backend.mm
+else
+$(error Unsupported PLATFORM '$(PLATFORM)'; only the existing apple configuration is implemented)
+endif
+SOURCES := $(sort $(ENGINE_SOURCES) $(APP_SOURCES) $(shell cat $(SOURCE_LISTS)))
 SOURCES := $(filter-out engine/script/prelude.cpp,$(SOURCES))
 OBJECTS := $(addprefix $(BUILD_DIR)/,$(addsuffix .o,$(SOURCES)))
 

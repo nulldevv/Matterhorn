@@ -5,7 +5,7 @@
 #include "base/memory.h"
 #include "base/string_view.h"
 #include "base/vector.h"
-#include "media_backend.h"
+#include "media/media_backend.h"
 
 #include <math.h>
 #include <quickjs.h>
