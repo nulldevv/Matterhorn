@@ -2,7 +2,9 @@
 
 #include "base/memory.h"
 
+#include <arpa/inet.h>
 #include <netdb.h>
+#include <netinet/in.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -43,8 +45,17 @@ int resolveNow(const char* host, u16 port, ResolveResult& result)
         return status;
     for (addrinfo* entry = list; entry; entry = entry->ai_next) {
         platform::SocketAddress address;
-        if (entry->ai_addr && platform::SocketAddress::fromSockaddr(entry->ai_addr, entry->ai_addrlen, address))
+        if (!entry->ai_addr)
+            continue;
+        if (entry->ai_family == AF_INET && entry->ai_addrlen >= sizeof(sockaddr_in)) {
+            const auto* native = reinterpret_cast<const sockaddr_in*>(entry->ai_addr);
+            platform::SocketAddress::fromIPv4(reinterpret_cast<const u8*>(&native->sin_addr), ntohs(native->sin_port), address);
             result.addresses.push(address);
+        } else if (entry->ai_family == AF_INET6 && entry->ai_addrlen >= sizeof(sockaddr_in6)) {
+            const auto* native = reinterpret_cast<const sockaddr_in6*>(entry->ai_addr);
+            platform::SocketAddress::fromIPv6(reinterpret_cast<const u8*>(&native->sin6_addr), ntohs(native->sin6_port), native->sin6_scope_id, address);
+            result.addresses.push(address);
+        }
     }
     freeaddrinfo(list);
     return result.addresses.isEmpty() ? EAI_NONAME : 0;

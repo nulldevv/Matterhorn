@@ -13,6 +13,18 @@ namespace mh::platform {
 
 namespace {
 
+constexpr uptr kInvalidHandle = ~static_cast<uptr>(0);
+
+int descriptor(uptr handle)
+{
+    return handle == kInvalidHandle ? -1 : static_cast<int>(handle);
+}
+
+uptr fileHandle(int value)
+{
+    return value < 0 ? kInvalidHandle : static_cast<uptr>(value);
+}
+
 int openRetrying(const char* path, int flags, mode_t mode)
 {
     int descriptor;
@@ -128,44 +140,46 @@ bool writeFileAtomically(const char* path, const void* header, usize headerLengt
 bool File::openForReading(const char* path)
 {
     close();
-    m_descriptor = openRetrying(path, O_RDONLY, 0);
-    return m_descriptor >= 0;
+    m_handle = fileHandle(openRetrying(path, O_RDONLY, 0));
+    return m_handle != kInvalidHandle;
 }
 
 bool File::openForUpdate(const char* path)
 {
     close();
-    m_descriptor = openRetrying(path, O_RDWR, 0);
-    return m_descriptor >= 0;
+    m_handle = fileHandle(openRetrying(path, O_RDWR, 0));
+    return m_handle != kInvalidHandle;
 }
 
 bool File::create(const char* path)
 {
     close();
-    m_descriptor = openRetrying(path, O_WRONLY | O_CREAT | O_TRUNC, 0600);
-    return m_descriptor >= 0;
+    m_handle = fileHandle(openRetrying(path, O_WRONLY | O_CREAT | O_TRUNC, 0600));
+    return m_handle != kInvalidHandle;
 }
 
 void File::close()
 {
-    if (m_descriptor < 0)
+    if (m_handle == kInvalidHandle)
         return;
-    ::close(m_descriptor);
-    m_descriptor = -1;
+    ::close(descriptor(m_handle));
+    m_handle = kInvalidHandle;
 }
 
 i64 File::size() const
 {
     struct stat info;
-    if (m_descriptor < 0 || fstat(m_descriptor, &info) != 0)
+    if (m_handle == kInvalidHandle || fstat(descriptor(m_handle), &info) != 0)
         return -1;
     return static_cast<i64>(info.st_size);
 }
 
 isize File::readAt(u64 offset, void* buffer, usize length) const
 {
+    if (m_handle == kInvalidHandle)
+        return -1;
     while (true) {
-        ssize_t got = pread(m_descriptor, buffer, length, static_cast<off_t>(offset));
+        ssize_t got = pread(descriptor(m_handle), buffer, length, static_cast<off_t>(offset));
         if (got < 0 && errno == EINTR)
             continue;
         return static_cast<isize>(got);
@@ -188,14 +202,16 @@ bool File::readExactlyAt(u64 offset, void* buffer, usize length) const
 
 bool File::writeAll(const void* data, usize length)
 {
-    return m_descriptor >= 0 && platform::writeAll(m_descriptor, static_cast<const u8*>(data), length);
+    return m_handle != kInvalidHandle && platform::writeAll(descriptor(m_handle), static_cast<const u8*>(data), length);
 }
 
 bool File::writeAllAt(u64 offset, const void* data, usize length)
 {
+    if (m_handle == kInvalidHandle)
+        return false;
     const u8* source = static_cast<const u8*>(data);
     while (length) {
-        ssize_t written = pwrite(m_descriptor, source, length, static_cast<off_t>(offset));
+        ssize_t written = pwrite(descriptor(m_handle), source, length, static_cast<off_t>(offset));
         if (written < 0 && errno == EINTR)
             continue;
         if (written <= 0)
@@ -209,13 +225,15 @@ bool File::writeAllAt(u64 offset, const void* data, usize length)
 
 bool File::sync()
 {
-    return m_descriptor >= 0 && fsync(m_descriptor) == 0;
+    return m_handle != kInvalidHandle && fsync(descriptor(m_handle)) == 0;
 }
 
 bool File::truncate(u64 length)
 {
+    if (m_handle == kInvalidHandle)
+        return false;
     while (true) {
-        if (ftruncate(m_descriptor, static_cast<off_t>(length)) == 0)
+        if (ftruncate(descriptor(m_handle), static_cast<off_t>(length)) == 0)
             return true;
         if (errno != EINTR)
             return false;

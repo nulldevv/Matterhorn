@@ -2,9 +2,17 @@
 
 #include "base/compiler.h"
 
-#include <pthread.h>
-
 namespace mh::platform {
+
+namespace detail {
+
+struct NativeStorage {
+    static constexpr usize kSize = 128;
+    static constexpr usize kAlignment = 16;
+    alignas(kAlignment) u8 bytes[kSize] {};
+};
+
+}
 
 class Mutex {
 public:
@@ -14,12 +22,12 @@ public:
     Mutex(const Mutex&) = delete;
     Mutex& operator=(const Mutex&) = delete;
 
-    void lock() { pthread_mutex_lock(&m_mutex); }
-    void unlock() { pthread_mutex_unlock(&m_mutex); }
-    pthread_mutex_t* native() { return &m_mutex; }
+    void lock();
+    void unlock();
 
 private:
-    pthread_mutex_t m_mutex;
+    friend class ConditionVariable;
+    detail::NativeStorage m_native;
 };
 
 class MutexLocker {
@@ -47,13 +55,13 @@ public:
     ConditionVariable(const ConditionVariable&) = delete;
     ConditionVariable& operator=(const ConditionVariable&) = delete;
 
-    void wait(Mutex& mutex) { pthread_cond_wait(&m_condition, mutex.native()); }
+    void wait(Mutex& mutex);
     bool waitFor(Mutex& mutex, u32 milliseconds);
-    void signal() { pthread_cond_signal(&m_condition); }
-    void broadcast() { pthread_cond_broadcast(&m_condition); }
+    void signal();
+    void broadcast();
 
 private:
-    pthread_cond_t m_condition;
+    detail::NativeStorage m_native;
 };
 
 class Thread {
@@ -73,7 +81,7 @@ public:
 private:
     static void* trampoline(void* self);
 
-    pthread_t m_thread {};
+    detail::NativeStorage m_native;
     Entry m_entry { nullptr };
     void* m_context { nullptr };
     const char* m_name { nullptr };

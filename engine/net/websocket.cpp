@@ -104,7 +104,7 @@ void WebSocketClient::abort()
     }
     m_race.cancel();
     if (m_watching && m_socket.isOpen()) {
-        m_network.loop.unwatch(m_socket.descriptor());
+        m_network.loop.unwatch(static_cast<int>(m_socket.descriptor()));
         m_watching = false;
     }
     if (m_socket.isOpen())
@@ -306,12 +306,12 @@ void WebSocketClient::advanceTls()
         return;
     }
     if (st == TlsStatus::WantRead) {
-        m_network.loop.watch(m_socket.descriptor(), Interest::Read, this);
+        m_network.loop.watch(static_cast<int>(m_socket.descriptor()), Interest::Read, this);
         m_watching = true;
         return;
     }
     if (st == TlsStatus::WantWrite) {
-        m_network.loop.watch(m_socket.descriptor(), Interest::Write, this);
+        m_network.loop.watch(static_cast<int>(m_socket.descriptor()), Interest::Write, this);
         m_watching = true;
         return;
     }
@@ -801,7 +801,7 @@ void WebSocketClient::updateWatch()
         return;
     bool wantWrite = m_writeOffset < m_writeBuf.size();
     Interest interest = wantWrite ? Interest::ReadWrite : Interest::Read;
-    m_network.loop.watch(m_socket.descriptor(), interest, this);
+    m_network.loop.watch(static_cast<int>(m_socket.descriptor()), interest, this);
     m_watching = true;
 }
 

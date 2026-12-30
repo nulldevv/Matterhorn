@@ -347,7 +347,7 @@ void HttpTransaction::setReadPaused(bool paused)
         m_context.loop.cancel(m_timer);
         m_timer = TimerId();
         if (m_phase == Phase::Receiving && m_connection)
-            m_context.loop.unwatch(m_connection->socket().descriptor());
+            m_context.loop.unwatch(static_cast<int>(m_connection->socket().descriptor()));
     } else {
         touch();
         armTimer(kIdleTimeout);
@@ -434,7 +434,7 @@ void HttpTransaction::onConnectFailed(bool timedOut)
 void HttpTransaction::watchFor(bool read, bool write)
 {
     Interest interest = read && write ? Interest::ReadWrite : (read ? Interest::Read : (write ? Interest::Write : Interest::None));
-    m_context.loop.watch(m_connection->socket().descriptor(), interest, this);
+    m_context.loop.watch(static_cast<int>(m_connection->socket().descriptor()), interest, this);
 }
 
 void HttpTransaction::onIoReady(bool, bool, bool)
@@ -533,7 +533,7 @@ void HttpTransaction::connectionEstablished()
         beginSending();
         return;
     }
-    m_context.loop.unwatch(m_connection->socket().descriptor());
+    m_context.loop.unwatch(static_cast<int>(m_connection->socket().descriptor()));
     HttpConnection* connection = m_connection;
     m_connection = nullptr;
     if (!m_context.pool.adoptSession(connection)) {
@@ -815,7 +815,7 @@ void HttpTransaction::dropConnection()
     if (!m_connection)
         return;
     if (m_connection->socket().isOpen())
-        m_context.loop.unwatch(m_connection->socket().descriptor());
+        m_context.loop.unwatch(static_cast<int>(m_connection->socket().descriptor()));
     m_context.pool.destroyConnection(m_connection);
     m_connection = nullptr;
 }
@@ -848,7 +848,7 @@ void HttpTransaction::finish(NetError error)
     detachStream();
     if (m_connection) {
         if (reusable) {
-            m_context.loop.unwatch(m_connection->socket().descriptor());
+            m_context.loop.unwatch(static_cast<int>(m_connection->socket().descriptor()));
             m_context.pool.release(m_connection);
             m_connection = nullptr;
         } else {

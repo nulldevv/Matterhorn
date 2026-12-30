@@ -2,6 +2,7 @@
 
 #include "base/check.h"
 
+#include <pthread.h>
 #include <sys/time.h>
 #include <time.h>
 
@@ -12,6 +13,19 @@
 namespace mh::platform {
 
 namespace {
+
+static_assert(sizeof(pthread_mutex_t) <= sizeof(detail::NativeStorage));
+static_assert(alignof(pthread_mutex_t) <= alignof(detail::NativeStorage));
+static_assert(sizeof(pthread_cond_t) <= sizeof(detail::NativeStorage));
+static_assert(alignof(pthread_cond_t) <= alignof(detail::NativeStorage));
+static_assert(sizeof(pthread_t) <= sizeof(detail::NativeStorage));
+static_assert(alignof(pthread_t) <= alignof(detail::NativeStorage));
+
+template <typename Native>
+Native& native(detail::NativeStorage& storage)
+{
+    return *reinterpret_cast<Native*>(storage.bytes);
+}
 
 void nameCurrentThread(const char* name)
 {
@@ -38,22 +52,37 @@ void nameCurrentThread(const char* name)
 
 Mutex::Mutex()
 {
-    MH_CHECK(pthread_mutex_init(&m_mutex, nullptr) == 0);
+    MH_CHECK(pthread_mutex_init(&native<pthread_mutex_t>(m_native), nullptr) == 0);
 }
 
 Mutex::~Mutex()
 {
-    pthread_mutex_destroy(&m_mutex);
+    pthread_mutex_destroy(&native<pthread_mutex_t>(m_native));
+}
+
+void Mutex::lock()
+{
+    pthread_mutex_lock(&native<pthread_mutex_t>(m_native));
+}
+
+void Mutex::unlock()
+{
+    pthread_mutex_unlock(&native<pthread_mutex_t>(m_native));
 }
 
 ConditionVariable::ConditionVariable()
 {
-    MH_CHECK(pthread_cond_init(&m_condition, nullptr) == 0);
+    MH_CHECK(pthread_cond_init(&native<pthread_cond_t>(m_native), nullptr) == 0);
 }
 
 ConditionVariable::~ConditionVariable()
 {
-    pthread_cond_destroy(&m_condition);
+    pthread_cond_destroy(&native<pthread_cond_t>(m_native));
+}
+
+void ConditionVariable::wait(Mutex& mutex)
+{
+    pthread_cond_wait(&native<pthread_cond_t>(m_native), &native<pthread_mutex_t>(mutex.m_native));
 }
 
 bool ConditionVariable::waitFor(Mutex& mutex, u32 milliseconds)
@@ -64,7 +93,17 @@ bool ConditionVariable::waitFor(Mutex& mutex, u32 milliseconds)
     timespec deadline;
     deadline.tv_sec = now.tv_sec + static_cast<time_t>(milliseconds / 1000) + static_cast<time_t>(nanoseconds / 1000000000u);
     deadline.tv_nsec = static_cast<long>(nanoseconds % 1000000000u);
-    return pthread_cond_timedwait(&m_condition, mutex.native(), &deadline) == 0;
+    return pthread_cond_timedwait(&native<pthread_cond_t>(m_native), &native<pthread_mutex_t>(mutex.m_native), &deadline) == 0;
+}
+
+void ConditionVariable::signal()
+{
+    pthread_cond_signal(&native<pthread_cond_t>(m_native));
+}
+
+void ConditionVariable::broadcast()
+{
+    pthread_cond_broadcast(&native<pthread_cond_t>(m_native));
 }
 
 Thread::~Thread()
@@ -83,6 +122,8 @@ void* Thread::trampoline(void* self)
 bool Thread::start(Entry entry, void* context, usize stackSize, const char* name)
 {
     MH_CHECK(!m_started);
+    if (!entry)
+        return false;
     m_entry = entry;
     m_context = context;
     m_name = name;
@@ -93,7 +134,7 @@ bool Thread::start(Entry entry, void* context, usize stackSize, const char* name
         pthread_attr_destroy(&attributes);
         return false;
     }
-    bool created = pthread_create(&m_thread, &attributes, &trampoline, this) == 0;
+    bool created = pthread_create(&native<pthread_t>(m_native), &attributes, &trampoline, this) == 0;
     pthread_attr_destroy(&attributes);
     m_started = created;
     return created;
@@ -103,7 +144,7 @@ void Thread::join()
 {
     if (!m_started)
         return;
-    pthread_join(m_thread, nullptr);
+    MH_CHECK(pthread_join(native<pthread_t>(m_native), nullptr) == 0);
     m_started = false;
 }
 

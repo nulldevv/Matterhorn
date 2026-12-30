@@ -17,58 +17,94 @@ constexpr int kSendFlags = MSG_NOSIGNAL;
 constexpr int kSendFlags = 0;
 #endif
 
+int nativeSocket(SocketHandle handle)
+{
+    return handle == kInvalidSocketHandle ? -1 : static_cast<int>(handle);
+}
+
+SocketHandle socketHandle(int descriptor)
+{
+    return descriptor < 0 ? kInvalidSocketHandle : static_cast<SocketHandle>(descriptor);
+}
+
 void closeDescriptor(int descriptor)
 {
     ::close(descriptor);
 }
 
-}
-
-bool SocketAddress::fromSockaddr(const sockaddr* address, usize length, SocketAddress& result)
+sockaddr_storage nativeAddress(const SocketAddress& address, socklen_t& length)
 {
-    if (address->sa_family == AF_INET && length >= sizeof(sockaddr_in)) {
-        memcpy(&result.m_storage.v4, address, sizeof(sockaddr_in));
-        return true;
+    sockaddr_storage storage {};
+    if (address.isIpv6()) {
+        auto* native = reinterpret_cast<sockaddr_in6*>(&storage);
+        native->sin6_family = AF_INET6;
+#if defined(__APPLE__)
+        native->sin6_len = sizeof(*native);
+#endif
+        native->sin6_port = htons(address.port());
+        native->sin6_scope_id = address.scope();
+        memcpy(&native->sin6_addr, address.addressBytes(), sizeof(native->sin6_addr));
+        length = sizeof(*native);
+    } else if (address.addressFamily() == AddressFamily::IPv4) {
+        auto* native = reinterpret_cast<sockaddr_in*>(&storage);
+        native->sin_family = AF_INET;
+#if defined(__APPLE__)
+        native->sin_len = sizeof(*native);
+#endif
+        native->sin_port = htons(address.port());
+        memcpy(&native->sin_addr, address.addressBytes(), sizeof(native->sin_addr));
+        length = sizeof(*native);
+    } else {
+        auto* native = reinterpret_cast<sockaddr*>(&storage);
+        native->sa_family = AF_UNSPEC;
+#if defined(__APPLE__)
+        native->sa_len = sizeof(*native);
+#endif
+        length = sizeof(*native);
     }
-    if (address->sa_family == AF_INET6 && length >= sizeof(sockaddr_in6)) {
-        memcpy(&result.m_storage.v6, address, sizeof(sockaddr_in6));
-        return true;
-    }
-    return false;
+    return storage;
 }
 
-socklen_t SocketAddress::nativeLength() const
-{
-    return isIpv6() ? sizeof(sockaddr_in6) : sizeof(sockaddr_in);
 }
 
-u16 SocketAddress::port() const
+bool SocketAddress::fromIPv4(const u8* address, u16 port, SocketAddress& result)
 {
-    return ntohs(isIpv6() ? m_storage.v6.sin6_port : m_storage.v4.sin_port);
+    if (!address)
+        return false;
+    result = {};
+    result.m_family = AddressFamily::IPv4;
+    memcpy(result.m_address, address, 4);
+    result.m_port = port;
+    return true;
 }
 
-void SocketAddress::setPort(u16 port)
+bool SocketAddress::fromIPv6(const u8* address, u16 port, u32 scope, SocketAddress& result)
 {
-    if (isIpv6())
-        m_storage.v6.sin6_port = htons(port);
-    else
-        m_storage.v4.sin_port = htons(port);
+    if (!address)
+        return false;
+    result = {};
+    result.m_family = AddressFamily::IPv6;
+    memcpy(result.m_address, address, 16);
+    result.m_port = port;
+    result.m_scope = scope;
+    return true;
 }
 
 usize SocketAddress::format(char* output, usize capacity) const
 {
     if (!capacity)
         return 0;
-    const void* raw = isIpv6() ? static_cast<const void*>(&m_storage.v6.sin6_addr) : static_cast<const void*>(&m_storage.v4.sin_addr);
-    if (!inet_ntop(family(), raw, output, static_cast<socklen_t>(capacity))) {
+    const int family = isIpv6() ? AF_INET6 : (m_family == AddressFamily::IPv4 ? AF_INET : AF_UNSPEC);
+    if (!inet_ntop(family, m_address, output, static_cast<socklen_t>(capacity))) {
         output[0] = '\0';
         return 0;
     }
     return strlen(output);
 }
 
-bool setNonBlocking(int descriptor)
+bool setNonBlocking(SocketHandle handle)
 {
+    int descriptor = nativeSocket(handle);
     int flags = fcntl(descriptor, F_GETFL, 0);
     if (flags < 0)
         return false;
@@ -84,8 +120,8 @@ TcpSocket& TcpSocket::operator=(TcpSocket&& other) noexcept
 {
     if (this != &other) {
         close();
-        m_descriptor = other.m_descriptor;
-        other.m_descriptor = -1;
+        m_handle = other.m_handle;
+        other.m_handle = kInvalidSocketHandle;
     }
     return *this;
 }
@@ -93,10 +129,12 @@ TcpSocket& TcpSocket::operator=(TcpSocket&& other) noexcept
 int TcpSocket::beginConnect(const SocketAddress& address)
 {
     close();
-    int descriptor = socket(address.family(), SOCK_STREAM, IPPROTO_TCP);
+    int family = address.isIpv6() ? AF_INET6 : (address.addressFamily() == AddressFamily::IPv4 ? AF_INET : AF_UNSPEC);
+    int descriptor = socket(family, SOCK_STREAM, IPPROTO_TCP);
     if (descriptor < 0)
         return errno;
-    if (!setNonBlocking(descriptor)) {
+    SocketHandle handle = socketHandle(descriptor);
+    if (!setNonBlocking(handle)) {
         int error = errno;
         closeDescriptor(descriptor);
         return error;
@@ -107,32 +145,36 @@ int TcpSocket::beginConnect(const SocketAddress& address)
 #if defined(SO_NOSIGPIPE)
     setsockopt(descriptor, SOL_SOCKET, SO_NOSIGPIPE, &enabled, sizeof(enabled));
 #endif
+    socklen_t addressLength = 0;
+    sockaddr_storage native = nativeAddress(address, addressLength);
     int result;
     do {
-        result = ::connect(descriptor, address.native(), address.nativeLength());
+        result = ::connect(descriptor, reinterpret_cast<const sockaddr*>(&native), addressLength);
     } while (result < 0 && errno == EINTR);
     if (result < 0 && errno != EINPROGRESS) {
         int error = errno;
         closeDescriptor(descriptor);
         return error;
     }
-    m_descriptor = descriptor;
+    m_handle = handle;
     return 0;
 }
 
 int TcpSocket::finishConnect()
 {
+    int descriptor = nativeSocket(m_handle);
     int error = 0;
     socklen_t length = sizeof(error);
-    if (getsockopt(m_descriptor, SOL_SOCKET, SO_ERROR, &error, &length) < 0)
+    if (getsockopt(descriptor, SOL_SOCKET, SO_ERROR, &error, &length) < 0)
         return errno;
     return error;
 }
 
 IoResult TcpSocket::read(void* buffer, usize capacity)
 {
+    int descriptor = nativeSocket(m_handle);
     while (true) {
-        ssize_t got = ::recv(m_descriptor, buffer, capacity, 0);
+        ssize_t got = ::recv(descriptor, buffer, capacity, 0);
         if (got > 0)
             return IoResult { IoStatus::Done, static_cast<usize>(got), 0 };
         if (got == 0)
@@ -147,8 +189,9 @@ IoResult TcpSocket::read(void* buffer, usize capacity)
 
 IoResult TcpSocket::write(const void* data, usize length)
 {
+    int descriptor = nativeSocket(m_handle);
     while (true) {
-        ssize_t sent = ::send(m_descriptor, data, length, kSendFlags);
+        ssize_t sent = ::send(descriptor, data, length, kSendFlags);
         if (sent >= 0)
             return IoResult { IoStatus::Done, static_cast<usize>(sent), 0 };
         if (errno == EINTR)
@@ -163,9 +206,9 @@ IoResult TcpSocket::write(const void* data, usize length)
 
 void TcpSocket::close()
 {
-    if (m_descriptor >= 0) {
-        closeDescriptor(m_descriptor);
-        m_descriptor = -1;
+    if (m_handle != kInvalidSocketHandle) {
+        closeDescriptor(nativeSocket(m_handle));
+        m_handle = kInvalidSocketHandle;
     }
 }
 
