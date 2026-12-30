@@ -2,33 +2,34 @@
 
 #include "base/compiler.h"
 
-#include <netinet/in.h>
-#include <sys/socket.h>
-
 namespace mh::platform {
+
+enum class AddressFamily : u8 {
+    Unspecified,
+    IPv4,
+    IPv6,
+};
 
 class SocketAddress {
 public:
     SocketAddress() = default;
 
-    static bool fromSockaddr(const sockaddr* address, usize length, SocketAddress& result);
+    static bool fromIPv4(const u8* address, u16 port, SocketAddress& result);
+    static bool fromIPv6(const u8* address, u16 port, u32 scope, SocketAddress& result);
 
-    const sockaddr* native() const { return &m_storage.generic; }
-    socklen_t nativeLength() const;
-    int family() const { return m_storage.generic.sa_family; }
-    bool isIpv6() const { return family() == AF_INET6; }
-    u16 port() const;
-    void setPort(u16 port);
+    AddressFamily addressFamily() const { return m_family; }
+    bool isIpv6() const { return m_family == AddressFamily::IPv6; }
+    const u8* addressBytes() const { return m_address; }
+    u32 scope() const { return m_scope; }
+    u16 port() const { return m_port; }
+    void setPort(u16 port) { m_port = port; }
     usize format(char* output, usize capacity) const;
 
 private:
-    union Storage {
-        sockaddr generic;
-        sockaddr_in v4;
-        sockaddr_in6 v6;
-    };
-
-    Storage m_storage {};
+    AddressFamily m_family { AddressFamily::Unspecified };
+    u8 m_address[16] {};
+    u16 m_port { 0 };
+    u32 m_scope { 0 };
 };
 
 enum class IoStatus : u8 {
@@ -44,6 +45,9 @@ struct IoResult {
     int error;
 };
 
+using SocketHandle = uptr;
+inline constexpr SocketHandle kInvalidSocketHandle = ~static_cast<SocketHandle>(0);
+
 class TcpSocket {
 public:
     TcpSocket() = default;
@@ -53,9 +57,9 @@ public:
     TcpSocket& operator=(const TcpSocket&) = delete;
 
     TcpSocket(TcpSocket&& other) noexcept
-        : m_descriptor(other.m_descriptor)
+        : m_handle(other.m_handle)
     {
-        other.m_descriptor = -1;
+        other.m_handle = kInvalidSocketHandle;
     }
 
     TcpSocket& operator=(TcpSocket&& other) noexcept;
@@ -67,13 +71,13 @@ public:
     IoResult write(const void* data, usize length);
 
     void close();
-    bool isOpen() const { return m_descriptor >= 0; }
-    int descriptor() const { return m_descriptor; }
+    bool isOpen() const { return m_handle != kInvalidSocketHandle; }
+    SocketHandle descriptor() const { return m_handle; }
 
 private:
-    int m_descriptor { -1 };
+    SocketHandle m_handle { kInvalidSocketHandle };
 };
 
-bool setNonBlocking(int descriptor);
+bool setNonBlocking(SocketHandle handle);
 
 }

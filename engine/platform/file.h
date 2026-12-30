@@ -19,16 +19,16 @@ public:
     File(const File&) = delete;
     File& operator=(const File&) = delete;
     File(File&& other)
-        : m_descriptor(other.m_descriptor)
+        : m_handle(other.m_handle)
     {
-        other.m_descriptor = -1;
+        other.m_handle = kInvalidHandle;
     }
     File& operator=(File&& other)
     {
         if (this != &other) {
             close();
-            m_descriptor = other.m_descriptor;
-            other.m_descriptor = -1;
+            m_handle = other.m_handle;
+            other.m_handle = kInvalidHandle;
         }
         return *this;
     }
@@ -38,7 +38,7 @@ public:
     bool create(const char* path);
     void close();
 
-    bool isOpen() const { return m_descriptor >= 0; }
+    bool isOpen() const { return m_handle != kInvalidHandle; }
     i64 size() const;
     isize readAt(u64 offset, void* buffer, usize length) const;
     bool readExactlyAt(u64 offset, void* buffer, usize length) const;
@@ -48,7 +48,8 @@ public:
     bool sync();
 
 private:
-    int m_descriptor { -1 };
+    static constexpr uptr kInvalidHandle = ~static_cast<uptr>(0);
+    uptr m_handle { kInvalidHandle };
 };
 
 class MappedFile {

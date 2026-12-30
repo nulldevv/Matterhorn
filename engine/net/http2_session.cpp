@@ -211,7 +211,7 @@ Http2Session::~Http2Session()
     m_loop.cancel(m_flushTimer);
     m_loop.cancel(m_livenessTimer);
     if (m_watching)
-        m_loop.unwatch(m_connection.socket().descriptor());
+        m_loop.unwatch(static_cast<int>(m_connection.socket().descriptor()));
     while (!m_streams.isEmpty()) {
         Stream* entry = m_streams.takeLast();
         Http2StreamClient* client = entry->client;
@@ -454,7 +454,7 @@ void Http2Session::updateInterest()
         return;
     m_interest = interest;
     m_watching = true;
-    m_loop.watch(m_connection.socket().descriptor(), interest, this);
+    m_loop.watch(static_cast<int>(m_connection.socket().descriptor()), interest, this);
 }
 
 void Http2Session::scheduleFlush()
@@ -498,7 +498,7 @@ void Http2Session::connectionLost()
     m_loop.cancel(m_livenessTimer);
     m_livenessTimer = TimerId();
     if (m_watching) {
-        m_loop.unwatch(m_connection.socket().descriptor());
+        m_loop.unwatch(static_cast<int>(m_connection.socket().descriptor()));
         m_watching = false;
     }
     while (!m_streams.isEmpty()) {

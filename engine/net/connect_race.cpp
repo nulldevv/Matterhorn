@@ -60,7 +60,7 @@ void ConnectRace::closeAttempt(Attempt& attempt)
 {
     if (!attempt.active)
         return;
-    m_loop.unwatch(attempt.socket.descriptor());
+    m_loop.unwatch(static_cast<int>(attempt.socket.descriptor()));
     attempt.socket.close();
     attempt.active = false;
 }
@@ -92,7 +92,7 @@ void ConnectRace::startNextAttempt()
             continue;
         slot->active = true;
         slot->startedAt = m_loop.now();
-        m_loop.watch(slot->socket.descriptor(), Interest::Write, slot);
+        m_loop.watch(static_cast<int>(slot->socket.descriptor()), Interest::Write, slot);
         scheduleTimers();
         return;
     }
@@ -161,7 +161,7 @@ void ConnectRace::attemptReady(Attempt& attempt)
         startNextAttempt();
         return;
     }
-    m_loop.unwatch(attempt.socket.descriptor());
+    m_loop.unwatch(static_cast<int>(attempt.socket.descriptor()));
     attempt.active = false;
     platform::TcpSocket winner = move(attempt.socket);
     cancel();

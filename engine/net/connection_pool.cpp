@@ -118,7 +118,7 @@ bool HttpConnection::isUsable() const
         return false;
     if (m_tls && m_tls->bufferedBytes())
         return false;
-    pollfd entry { m_socket.descriptor(), POLLIN, 0 };
+    pollfd entry { static_cast<int>(m_socket.descriptor()), POLLIN, 0 };
     int ready = poll(&entry, 1, 0);
     if (ready < 0)
         return false;
